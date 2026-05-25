@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regresión Lineal · Fatiga Visual</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  /* ── TOKENS ─────────────────────────────────── */
+  :root{
+    --bg:#0a0e1a;
+    --surface:#111827;
+    --card:#161e30;
+    --border:#1f2d45;
+    --accent:#38bdf8;
+    --accent2:#818cf8;
+    --accent3:#34d399;
+    --warn:#fb923c;
+    --danger:#f87171;
+    --text:#e2e8f0;
+    --muted:#64748b;
+    --font-head:'Syne',sans-serif;
+    --font-body:'DM Sans',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+    --radius:14px;
+    --glow: 0 0 24px rgba(56,189,248,.18);
+  }
+
+  /* ── RESET ───────────────────────────────────── */
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:15px;
+    line-height:1.6;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  /* ── GOOGLE FONTS ───────────────────────────── */
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  /* ── NOISE TEXTURE ───────────────────────────── */
+  body::before{
+    content:'';position:fixed;inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events:none;z-index:0;opacity:.35;
+  }
+
+  /* ── GRADIENT BLOB ───────────────────────────── */
+  .blob{
+    position:fixed;border-radius:50%;filter:blur(120px);
+    pointer-events:none;z-index:0;
+  }
+  .blob-1{width:600px;height:600px;background:rgba(56,189,248,.07);top:-200px;right:-200px;}
+  .blob-2{width:500px;height:500px;background:rgba(129,140,248,.06);bottom:-150px;left:-150px;}
+
+  /* ── LAYOUT ──────────────────────────────────── */
+  .wrapper{max-width:1280px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+  /* ── HEADER ──────────────────────────────────── */
+  header{
+    padding:48px 0 32px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:40px;
+  }
+  .header-inner{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;}
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.25);
+    color:var(--accent);border-radius:999px;
+    padding:4px 14px;font-size:12px;font-weight:600;letter-spacing:.04em;
+    text-transform:uppercase;margin-bottom:14px;
+  }
+  h1{
+    font-family:var(--font-head);font-size:clamp(28px,4vw,46px);
+    font-weight:800;line-height:1.1;letter-spacing:-.02em;
+  }
+  h1 span{color:var(--accent);}
+  .subtitle{color:var(--muted);margin-top:8px;font-size:14px;max-width:520px;}
+  .meta-chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;}
+  .chip{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:8px;padding:6px 12px;font-size:13px;color:var(--muted);
+    display:flex;align-items:center;gap:6px;
+  }
+  .chip strong{color:var(--text);}
+  .chip-dot{width:6px;height:6px;border-radius:50%;background:var(--accent3);}
+
+  /* ── SECTION TITLES ──────────────────────────── */
+  .section-label{
+    font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--accent);font-weight:700;margin-bottom:6px;
+  }
+  .section-title{
+    font-family:var(--font-head);font-size:22px;font-weight:700;
+    margin-bottom:20px;
+  }
+
+  /* ── KPI ROW ─────────────────────────────────── */
+  .kpi-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:16px;margin-bottom:36px;
+  }
+  .kpi{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:var(--radius);padding:22px 20px;
+    position:relative;overflow:hidden;
+    transition:transform .2s,box-shadow .2s;
+  }
+  .kpi:hover{transform:translateY(-3px);box-shadow:var(--glow);}
+  .kpi::before{
+    content:'';position:absolute;top:0;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+  }
+  .kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px;}
+  .kpi-value{font-family:var(--font-mono);font-size:28px;font-weight:600;color:var(--text);}
+  .kpi-sub{font-size:12px;color:var(--muted);margin-top:4px;}
+  .kpi-badge{
+    display:inline-block;font-size:10px;padding:2px 8px;border-radius:999px;
+    font-weight:600;margin-top:8px;
+  }
+  .kpi-badge.green{background:rgba(52,211,153,.15);color:var(--accent3);}
+  .kpi-badge.blue{background:rgba(56,189,248,.15);color:var(--accent);}
+  .kpi-badge.orange{background:rgba(251,146,60,.15);color:var(--warn);}
+  .kpi-badge.purple{background:rgba(129,140,248,.15);color:var(--accent2);}
+
+  /* ── CARDS ───────────────────────────────────── */
+  .card{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:var(--radius);padding:28px;
+    transition:box-shadow .2s;
+  }
+  .card:hover{box-shadow:0 4px 40px rgba(0,0,0,.4);}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;}
+  .span2{grid-column:span 2;}
+
+  @media(max-width:900px){
+    .grid-2,.grid-3{grid-template-columns:1fr;}
+    .span2{grid-column:span 1;}
+  }
+
+  /* ── EQUATION BLOCK ─────────────────────────── */
+  .equation-box{
+    background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.2);
+    border-radius:10px;padding:20px 24px;
+    font-family:var(--font-mono);font-size:20px;
+    color:var(--accent);letter-spacing:.02em;
+    text-align:center;margin:16px 0;
+    box-shadow:0 0 30px rgba(56,189,248,.08);
+  }
+  .equation-box .eq-sub{
+    font-size:13px;color:var(--muted);margin-top:8px;
+    font-family:var(--font-body);letter-spacing:0;
+  }
+
+  /* ── STEPS ───────────────────────────────────── */
+  .steps{display:flex;flex-direction:column;gap:14px;}
+  .step{
+    display:flex;gap:14px;align-items:flex-start;
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:10px;padding:14px 16px;
+  }
+  .step-num{
+    min-width:28px;height:28px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff;font-weight:700;font-size:13px;
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .step-body .step-title{font-weight:600;font-size:14px;margin-bottom:2px;}
+  .step-body .step-formula{
+    font-family:var(--font-mono);font-size:12px;color:var(--accent);
+    background:rgba(56,189,248,.08);padding:3px 8px;border-radius:4px;
+    display:inline-block;margin-top:4px;
+  }
+  .step-body .step-result{
+    font-family:var(--font-mono);font-size:13px;color:var(--accent3);
+    margin-top:6px;
+  }
+
+  /* ── HYPOTHESIS BOX ─────────────────────────── */
+  .hyp-box{
+    border-radius:10px;padding:20px;margin-bottom:14px;
+  }
+  .hyp-box.reject{
+    background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.25);
+  }
+  .hyp-box.accept{
+    background:rgba(248,113,113,.07);border:1px solid rgba(248,113,113,.25);
+  }
+  .hyp-title{font-weight:700;font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+  .hyp-title .icon{font-size:18px;}
+  .hyp-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+  .hyp-stat{text-align:center;}
+  .hyp-stat-val{font-family:var(--font-mono);font-size:22px;font-weight:700;}
+  .hyp-stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+  .hyp-conclusion{
+    margin-top:14px;padding:12px 16px;
+    background:rgba(255,255,255,.04);border-radius:8px;
+    font-size:13px;line-height:1.6;
+  }
+
+  /* ── TABLE ───────────────────────────────────── */
+  .tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border);}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  thead tr{background:rgba(56,189,248,.1);}
+  th{
+    padding:10px 14px;text-align:left;
+    font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--accent);font-weight:700;border-bottom:1px solid var(--border);
+  }
+  td{
+    padding:9px 14px;border-bottom:1px solid rgba(31,45,69,.6);
+    font-family:var(--font-mono);font-size:12.5px;
+  }
+  tr:last-child td{border-bottom:none;}
+  tr:hover td{background:rgba(255,255,255,.02);}
+  .td-pos{color:var(--accent3);}
+  .td-neg{color:var(--danger);}
+
+  /* ── CHART CONTAINERS ────────────────────────── */
+  .chart-wrap{position:relative;width:100%;}
+  canvas{border-radius:8px;}
+
+  /* ── PREDICTOR WIDGET ────────────────────────── */
+  .predictor{
+    background:linear-gradient(135deg,rgba(56,189,248,.08),rgba(129,140,248,.08));
+    border:1px solid rgba(129,140,248,.25);
+    border-radius:var(--radius);padding:24px;
+  }
+  .predictor h3{font-family:var(--font-head);font-size:18px;margin-bottom:16px;}
+  .slider-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+  input[type=range]{
+    -webkit-appearance:none;flex:1;min-width:180px;
+    height:6px;border-radius:3px;
+    background:linear-gradient(to right,var(--accent) 0%,var(--accent) 50%,var(--border) 50%,var(--border) 100%);
+    outline:none;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:var(--accent);border:3px solid var(--bg);cursor:pointer;
+    box-shadow:0 0 10px rgba(56,189,248,.5);
+  }
+  .slider-val{
+    font-family:var(--font-mono);font-size:32px;color:var(--accent);
+    font-weight:700;min-width:60px;text-align:right;
+  }
+  .slider-label{font-size:12px;color:var(--muted);}
+  .pred-result{
+    margin-top:20px;display:flex;gap:20px;flex-wrap:wrap;
+    align-items:center;
+  }
+  .pred-output{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:10px;padding:16px 22px;text-align:center;flex:1;min-width:140px;
+  }
+  .pred-output-val{
+    font-family:var(--font-mono);font-size:36px;font-weight:700;
+    color:var(--accent2);
+  }
+  .pred-output-label{font-size:12px;color:var(--muted);margin-top:4px;}
+  .pred-interp{
+    font-size:13px;background:rgba(52,211,153,.08);
+    border:1px solid rgba(52,211,153,.2);border-radius:8px;
+    padding:12px 16px;flex:2;min-width:200px;line-height:1.6;
+  }
+
+  /* ── SUMAS TABLE ─────────────────────────────── */
+  .sumas-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    gap:12px;
+  }
+  .suma-item{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:8px;padding:12px 14px;
+  }
+  .suma-sym{font-family:var(--font-mono);font-size:13px;color:var(--accent);margin-bottom:4px;}
+  .suma-val{font-family:var(--font-mono);font-size:18px;font-weight:600;}
+
+  /* ── R GAUGE ─────────────────────────────────── */
+  .gauge-wrap{display:flex;justify-content:center;align-items:center;padding:10px 0;}
+  .gauge-svg{overflow:visible;}
+
+  /* ── SECTION DIVIDER ─────────────────────────── */
+  .divider{
+    height:1px;background:var(--border);margin:40px 0;
+  }
+
+  /* ── TABS ────────────────────────────────────── */
+  .tabs{display:flex;gap:8px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:-1px;}
+  .tab{
+    padding:8px 16px;border-radius:8px 8px 0 0;cursor:pointer;
+    font-size:13px;font-weight:500;color:var(--muted);
+    border:1px solid transparent;border-bottom:none;
+    transition:all .2s;position:relative;bottom:-1px;
+  }
+  .tab.active{
+    background:var(--card);border-color:var(--border);
+    color:var(--accent);
+  }
+  .tab-content{display:none;}
+  .tab-content.active{display:block;}
+
+  /* ── FOOTER ──────────────────────────────────── */
+  footer{
+    margin-top:60px;padding:24px 0;
+    border-top:1px solid var(--border);
+    text-align:center;color:var(--muted);font-size:12px;
+  }
+
+  /* ── ANIMATIONS ──────────────────────────────── */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  .fade-up{animation:fadeUp .5s ease both;}
+  .delay-1{animation-delay:.1s}
+  .delay-2{animation-delay:.2s}
+  .delay-3{animation-delay:.3s}
+  .delay-4{animation-delay:.4s}
+  .delay-5{animation-delay:.5s}
+
+  /* ── SCROLLBAR ───────────────────────────────── */
+  ::-webkit-scrollbar{width:6px;height:6px;}
+  ::-webkit-scrollbar-track{background:var(--surface);}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<div class="wrapper">
+
+<!-- ══ HEADER ══════════════════════════════════════════════════ -->
+<header class="fade-up">
+  <div class="header-inner">
+    <div>
+      <div class="badge">📊 Estadística II · Regresión Lineal Simple</div>
+      <h1>Tiempo en Pantalla<br><span>vs. Fatiga Visual</span></h1>
+      <p class="subtitle">Análisis estadístico completo: ecuación de regresión, correlación de Pearson, prueba de hipótesis y predicción.</p>
+      <div class="meta-chips">
+        <div class="chip"><span class="chip-dot"></span><span>n = <strong>39</strong> observaciones</span></div>
+        <div class="chip"><span class="chip-dot" style="background:var(--accent2)"></span><span>Variable X: <strong>Horas en pantalla</strong></span></div>
+        <div class="chip"><span class="chip-dot" style="background:var(--warn)"></span><span>Variable Y: <strong>Nivel de fatiga (1–10)</strong></span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ══ KPI ROW ══════════════════════════════════════════════════ -->
+<div class="kpi-grid fade-up delay-1">
+  <div class="kpi">
+    <div class="kpi-label">Ecuación de Regresión</div>
+    <div style="font-family:var(--font-mono);font-size:15px;color:var(--accent);margin-top:6px;">Ŷ = 2.091 + 0.502·x</div>
+    <div class="kpi-sub">Modelo lineal ajustado</div>
+    <span class="kpi-badge blue">Mínimos cuadrados</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Pearson r</div>
+    <div class="kpi-value">0.562</div>
+    <div class="kpi-sub">Correlación positiva</div>
+    <span class="kpi-badge orange">Débil · r &lt; 0.85</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Determinación R²</div>
+    <div class="kpi-value">31.6%</div>
+    <div class="kpi-sub">Varianza explicada</div>
+    <span class="kpi-badge purple">68.4% no explicada</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Hipótesis H₀</div>
+    <div class="kpi-value" style="color:var(--accent3)">RECHAZADA</div>
+    <div class="kpi-sub">t calc = 4.137 > t tabla = 2.026</div>
+    <span class="kpi-badge green">Relación significativa</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Error Estándar S<sub>yx</sub></div>
+    <div class="kpi-value">1.805</div>
+    <div class="kpi-sub">Dispersión alrededor de la recta</div>
+    <span class="kpi-badge blue">gl = 37</span>
+  </div>
+</div>
+
+<!-- ══ CHARTS ROW 1 ══════════════════════════════════════════════ -->
+<div class="grid-2 fade-up delay-2" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="section-label">Visualización principal</div>
+    <div class="section-title">Diagrama de Dispersión y Recta de Regresión</div>
+    <div class="chart-wrap" style="height:320px;">
+      <canvas id="scatterChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Distribución</div>
+    <div class="section-title">Histograma de Residuales</div>
+    <div class="chart-wrap" style="height:320px;">
+      <canvas id="residualChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2 fade-up delay-3" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="section-label">Ajuste del modelo</div>
+    <div class="section-title">Valores Observados vs. Predichos</div>
+    <div class="chart-wrap" style="height:300px;">
+      <canvas id="obsPredChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Correlación</div>
+    <div class="section-title">Gauge — Coeficiente de Pearson</div>
+    <div class="gauge-wrap" style="height:300px;">
+      <canvas id="gaugeChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PASOS DEL PROCEDIMIENTO ═══════════════════════════════════ -->
+<div class="divider"></div>
+<div class="card fade-up delay-2" style="margin-bottom:20px;">
+  <div class="section-label">Metodología</div>
+  <div class="section-title">Procedimiento paso a paso</div>
+  <div class="steps">
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <div class="step-title">Sumas y medias</div>
+        <div class="step-formula">n=39 · Σx=210 · Σy=187 · Σxy=1118 · Σx²=1352 · Σy²=1073</div>
+        <div class="step-result">x̄ = 5.3846 · ȳ = 4.7949</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <div class="step-title">Sumas de cuadrados centradas (SC)</div>
+        <div class="step-formula">SCxy = Σxy − n·x̄·ȳ &nbsp;|&nbsp; SCx = Σx² − n·x̄² &nbsp;|&nbsp; SCy = Σy² − n·ȳ²</div>
+        <div class="step-result">SCxy = 111.077 · SCx = 221.231 · SCy = 176.359</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <div class="step-title">Coeficientes de regresión (Mínimos Cuadrados)</div>
+        <div class="step-formula">b₁ = SCxy / SCx &nbsp;|&nbsp; b₀ = ȳ − b₁·x̄</div>
+        <div class="step-result">b₁ = 0.5021 · b₀ = 2.0913 → Ŷ = 2.0913 + 0.5021·x</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <div class="step-title">Coeficiente de correlación de Pearson y determinación</div>
+        <div class="step-formula">r = SCxy / √(SCx·SCy) &nbsp;|&nbsp; R² = r²</div>
+        <div class="step-result">r = 0.5623 · R² = 0.3162 → El modelo explica el 31.62% de la varianza de la fatiga</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <div class="step-title">Error estándar de la estimación</div>
+        <div class="step-formula">S_yx = √[(Σy² − b₀·Σy − b₁·Σxy) / (n−2)]</div>
+        <div class="step-result">S_yx = √[99.7958 / 37] = 1.8053</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">6</div>
+      <div class="step-body">
+        <div class="step-title">Estadístico de prueba t</div>
+        <div class="step-formula">S_b1 = S_yx / √SCx &nbsp;|&nbsp; t = b₁ / S_b1</div>
+        <div class="step-result">S_b1 = 1.8053 / √221.231 = 0.1214 · t_calc = 0.5021 / 0.1214 = 4.137</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">7</div>
+      <div class="step-body">
+        <div class="step-title">Conclusión de la prueba de hipótesis (α = 0.05, gl = 37)</div>
+        <div class="step-formula">H₀: β₁=0 &nbsp;|&nbsp; H₁: β₁≠0 &nbsp;|&nbsp; t_tabla(37, 0.025) = 2.026</div>
+        <div class="step-result" style="color:var(--accent3)">|4.137| > 2.026 → Se RECHAZA H₀ → Existe relación lineal significativa ✓</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ HYPOTHESIS BLOCK ══════════════════════════════════════════ -->
+<div class="card fade-up delay-3" style="margin-bottom:20px;">
+  <div class="section-label">Inferencia estadística</div>
+  <div class="section-title">Prueba de Hipótesis — Relación Lineal</div>
+
+  <div class="grid-2" style="margin-bottom:16px;">
+    <div style="background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:10px;padding:16px;">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Hipótesis nula</div>
+      <div style="font-family:var(--font-mono);font-size:15px;color:var(--danger);">H₀: β₁ = 0</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px;">No existe relación lineal entre x e y. La pendiente es cero y las variables son independientes.</div>
+    </div>
+    <div style="background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:10px;padding:16px;">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Hipótesis alternativa</div>
+      <div style="font-family:var(--font-mono);font-size:15px;color:var(--accent3);">H₁: β₁ ≠ 0</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px;">Existe relación lineal significativa. La pendiente es diferente de cero (prueba bilateral).</div>
+    </div>
+  </div>
+
+  <div class="hyp-box reject">
+    <div class="hyp-title"><span class="icon">✅</span>Se RECHAZA H₀ — Relación lineal estadísticamente significativa</div>
+    <div class="hyp-row">
+      <div class="hyp-stat">
+        <div class="hyp-stat-val" style="color:var(--accent);">4.137</div>
+        <div class="hyp-stat-label">t calculado</div>
+      </div>
+      <div style="font-size:28px;color:var(--muted);">&gt;</div>
+      <div class="hyp-stat">
+        <div class="hyp-stat-val" style="color:var(--accent2);">2.026</div>
+        <div class="hyp-stat-label">t tabla (gl=37, α=0.05)</div>
+      </div>
+      <div style="font-size:28px;color:var(--muted);">→</div>
+      <div class="hyp-stat">
+        <div class="hyp-stat-val" style="color:var(--accent3);">α=0.05</div>
+        <div class="hyp-stat-label">Nivel de significancia</div>
+      </div>
+    </div>
+    <div class="hyp-conclusion">
+      Con un nivel de confianza del <strong>95%</strong>, existe evidencia estadística suficiente para rechazar la hipótesis nula. Esto significa que la pendiente β₁ es significativamente diferente de cero y que <strong>las horas frente a la pantalla sí tienen un efecto real y medible sobre el nivel de fatiga visual</strong>. El coeficiente de correlación (r = 0.562) indica una relación positiva moderada: a más horas de pantalla, mayor nivel de fatiga. Sin embargo, el R² = 31.6% sugiere que existen otras variables adicionales que también influyen en la fatiga visual y que no están capturadas por este modelo simple.
+    </div>
+  </div>
+
+  <div style="margin-top:16px;">
+    <div class="chart-wrap" style="height:200px;">
+      <canvas id="tDistChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PREDICTOR ═════════════════════════════════════════════════ -->
+<div class="predictor fade-up delay-3" style="margin-bottom:20px;">
+  <h3>🔮 Simulador de Predicción</h3>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+    Ajusta las horas frente a pantalla y obtén la fatiga visual predicha por el modelo.
+  </p>
+  <div class="slider-row">
+    <div style="flex:2;min-width:200px;">
+      <div class="slider-label" style="margin-bottom:8px;">Horas frente a pantalla</div>
+      <input type="range" id="horaSlider" min="1" max="14" value="5" step="0.5"
+             oninput="updatePredictor(this.value)">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px;">
+        <span>1 h</span><span>14 h</span>
+      </div>
+    </div>
+    <div>
+      <div class="slider-label" style="text-align:right;margin-bottom:8px;">Horas seleccionadas</div>
+      <div class="slider-val" id="horaVal">5</div>
+    </div>
+  </div>
+  <div class="pred-result">
+    <div class="pred-output">
+      <div class="pred-output-val" id="fatigaVal">4.60</div>
+      <div class="pred-output-label">Fatiga visual predicha (escala 1–10)</div>
+    </div>
+    <div class="pred-interp" id="predInterp">
+      Con <strong>5 horas</strong> frente a pantalla, se estima un nivel de fatiga visual de <strong>4.60 / 10</strong>. Esto representa una fatiga <strong>moderada</strong>. Se recomienda aplicar la regla 20-20-20: cada 20 minutos mirar 20 pies de distancia durante 20 segundos.
+    </div>
+  </div>
+</div>
+
+<!-- ══ SUMAS DETALLE ══════════════════════════════════════════════ -->
+<div class="card fade-up delay-4" style="margin-bottom:20px;">
+  <div class="section-label">Valores calculados</div>
+  <div class="section-title">Resumen de Sumas y Medias</div>
+  <div class="sumas-grid">
+    <div class="suma-item"><div class="suma-sym">n</div><div class="suma-val">39</div></div>
+    <div class="suma-item"><div class="suma-sym">Σx</div><div class="suma-val">210</div></div>
+    <div class="suma-item"><div class="suma-sym">Σy</div><div class="suma-val">187</div></div>
+    <div class="suma-item"><div class="suma-sym">Σxy</div><div class="suma-val">1,118</div></div>
+    <div class="suma-item"><div class="suma-sym">Σx²</div><div class="suma-val">1,352</div></div>
+    <div class="suma-item"><div class="suma-sym">Σy²</div><div class="suma-val">1,073</div></div>
+    <div class="suma-item"><div class="suma-sym">x̄</div><div class="suma-val">5.385</div></div>
+    <div class="suma-item"><div class="suma-sym">ȳ</div><div class="suma-val">4.795</div></div>
+    <div class="suma-item"><div class="suma-sym">SCxy</div><div class="suma-val">111.077</div></div>
+    <div class="suma-item"><div class="suma-sym">SCx</div><div class="suma-val">221.231</div></div>
+    <div class="suma-item"><div class="suma-sym">SCy</div><div class="suma-val">176.359</div></div>
+    <div class="suma-item"><div class="suma-sym">b₁</div><div class="suma-val">0.5021</div></div>
+    <div class="suma-item"><div class="suma-sym">b₀</div><div class="suma-val">2.0913</div></div>
+    <div class="suma-item"><div class="suma-sym">r</div><div class="suma-val">0.5623</div></div>
+    <div class="suma-item"><div class="suma-sym">R²</div><div class="suma-val">0.3162</div></div>
+    <div class="suma-item"><div class="suma-sym">S_yx</div><div class="suma-val">1.8053</div></div>
+    <div class="suma-item"><div class="suma-sym">S_b1</div><div class="suma-val">0.1214</div></div>
+    <div class="suma-item"><div class="suma-sym">t_calc</div><div class="suma-val">4.137</div></div>
+    <div class="suma-item"><div class="suma-sym">t_tabla</div><div class="suma-val">2.026</div></div>
+    <div class="suma-item"><div class="suma-sym">gl</div><div class="suma-val">37</div></div>
+  </div>
+</div>
+
+<!-- ══ PREDICCIONES TABLE ════════════════════════════════════════ -->
+<div class="grid-2 fade-up delay-4" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="section-label">Tabla de predicciones</div>
+    <div class="section-title">Valores predichos por el modelo</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Horas (x)</th><th>Ŷ predicho</th><th>Interpretación</th></tr></thead>
+        <tbody id="predTable"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Análisis de residuales</div>
+    <div class="section-title">Muestra de errores del modelo</div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this,'tab-res1')">Primeros 10</div>
+      <div class="tab" onclick="switchTab(this,'tab-res2')">Mayores errores</div>
+    </div>
+    <div id="tab-res1" class="tab-content active">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>x</th><th>y obs</th><th>Ŷ pred</th><th>Residual</th></tr></thead>
+          <tbody id="resTable1"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="tab-res2" class="tab-content">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>x</th><th>y obs</th><th>Ŷ pred</th><th>Residual</th></tr></thead>
+          <tbody id="resTable2"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BOX PLOT row ══════════════════════════════════════════════ -->
+<div class="grid-2 fade-up delay-5" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="section-label">Distribución de variables</div>
+    <div class="section-title">Barras: Frecuencia de Horas en Pantalla</div>
+    <div class="chart-wrap" style="height:260px;">
+      <canvas id="freqXChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Distribución de variables</div>
+    <div class="section-title">Barras: Frecuencia de Niveles de Fatiga</div>
+    <div class="chart-wrap" style="height:260px;">
+      <canvas id="freqYChart"></canvas>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrapper -->
+
+<footer>
+  <p>Estadística II · Regresión Lineal Simple · Ing. Noemí Mejía J. &nbsp;|&nbsp; Problema: Tiempo en pantalla vs. Fatiga visual (n=39)</p>
+</footer>
+
+<!-- ══ JAVASCRIPT ════════════════════════════════════════════════ -->
+<script>
+/* ── DATA ───────────────────────────────────── */
+const X = [5,6,8,6,4,2,10,4,10,4,4,8,7,2,5,6,7,5,3,3,9,4,4,10,8,10,5,3,2,5,4,4,6,8,6,2,4,4,3];
+const Y = [7,5,10,5,2,3,5,2,5,2,6,4,5,5,4,2,4,3,4,3,10,7,5,10,5,7,4,2,3,3,7,3,6,7,6,3,4,4,5];
+const b0 = 2.091332, b1 = 0.502086;
+const pred = x => +(b0 + b1*x).toFixed(4);
+const residuals = X.map((x,i)=>({i:i+1,x,y:Y[i],yh:pred(x),r:+(Y[i]-pred(x)).toFixed(4)}));
+
+/* ── CHART DEFAULTS ─────────────────────────── */
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size = 12;
+const gridColor = 'rgba(31,45,69,0.8)';
+
+/* ── 1. SCATTER + LINE ──────────────────────── */
+{
+  const pts = X.map((x,i)=>({x,y:Y[i]}));
+  const lineX = [2,10];
+  const lineD = lineX.map(x=>({x,y:pred(x)}));
+  new Chart('scatterChart',{
+    type:'scatter',
+    data:{
+      datasets:[
+        {label:'Observaciones',data:pts,
+         backgroundColor:'rgba(56,189,248,0.55)',
+         borderColor:'rgba(56,189,248,0.9)',
+         pointRadius:6,pointHoverRadius:9,
+         borderWidth:1.5},
+        {label:'Recta de regresión',data:lineD,
+         type:'line',borderColor:'#818cf8',borderWidth:2.5,
+         pointRadius:0,fill:false,tension:0}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8'}}},
+      scales:{
+        x:{title:{display:true,text:'Horas frente a pantalla (x)',color:'#64748b'},
+           grid:{color:gridColor},min:0,max:12},
+        y:{title:{display:true,text:'Nivel de fatiga (y)',color:'#64748b'},
+           grid:{color:gridColor},min:0,max:12}
+      }
+    }
+  });
+}
+
+/* ── 2. RESIDUAL HISTOGRAM ──────────────────── */
+{
+  const bins = {};
+  residuals.forEach(r=>{
+    const b = Math.round(r.r*2)/2;
+    bins[b]=(bins[b]||0)+1;
+  });
+  const labels = Object.keys(bins).sort((a,b)=>a-b);
+  const vals   = labels.map(k=>bins[k]);
+  new Chart('residualChart',{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        label:'Frecuencia',data:vals,
+        backgroundColor:labels.map(l=>+l>=0?'rgba(52,211,153,0.6)':'rgba(248,113,113,0.6)'),
+        borderColor:labels.map(l=>+l>=0?'#34d399':'#f87171'),
+        borderWidth:1.5,borderRadius:4
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{title:{display:true,text:'Residual (y − Ŷ)',color:'#64748b'},grid:{color:gridColor}},
+        y:{title:{display:true,text:'Frecuencia',color:'#64748b'},grid:{color:gridColor}}
+      }
+    }
+  });
+}
+
+/* ── 3. OBS vs PRED ─────────────────────────── */
+{
+  const sorted = [...residuals].sort((a,b)=>a.x-b.x);
+  new Chart('obsPredChart',{
+    type:'line',
+    data:{
+      labels:sorted.map(r=>`x=${r.x}`),
+      datasets:[
+        {label:'Observado (y)',data:sorted.map(r=>r.y),
+         borderColor:'rgba(56,189,248,0.8)',backgroundColor:'rgba(56,189,248,0.1)',
+         fill:true,tension:0.3,pointRadius:3},
+        {label:'Predicho (Ŷ)',data:sorted.map(r=>r.yh),
+         borderColor:'#818cf8',borderDash:[6,3],
+         fill:false,tension:0.3,pointRadius:0,borderWidth:2}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8'}}},
+      scales:{
+        x:{display:false},
+        y:{title:{display:true,text:'Fatiga',color:'#64748b'},grid:{color:gridColor},min:0,max:12}
+      }
+    }
+  });
+}
+
+/* ── 4. GAUGE (doughnut) ─────────────────────── */
+{
+  const r = 0.5623;
+  const pct = (r+1)/2;                        // scale -1..1 → 0..1
+  new Chart('gaugeChart',{
+    type:'doughnut',
+    data:{
+      datasets:[{
+        data:[pct*100, (1-pct)*100],
+        backgroundColor:['rgba(56,189,248,0.85)','rgba(31,45,69,0.6)'],
+        borderWidth:0,
+        circumference:270,rotation:225
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      cutout:'75%',
+      plugins:{
+        legend:{display:false},
+        tooltip:{enabled:false}
+      }
+    },
+    plugins:[{
+      id:'gauge-text',
+      afterDraw(chart){
+        const {ctx,width,height}=chart;
+        ctx.save();
+        ctx.textAlign='center';
+        ctx.textBaseline='middle';
+        ctx.fillStyle='#e2e8f0';
+        ctx.font='bold 32px "JetBrains Mono", monospace';
+        ctx.fillText('0.562',width/2,height/2-10);
+        ctx.font='13px "DM Sans", sans-serif';
+        ctx.fillStyle='#64748b';
+        ctx.fillText('r de Pearson',width/2,height/2+22);
+        ctx.font='11px "DM Sans", sans-serif';
+        ctx.fillStyle='#fb923c';
+        ctx.fillText('Correlación débil (< 0.85)',width/2,height/2+44);
+        ctx.restore();
+      }
+    }]
+  });
+}
+
+/* ── 5. t DISTRIBUTION (conceptual) ─────────── */
+{
+  const tCalc=4.137, tTable=2.026;
+  const pts=[], colors=[];
+  for(let t=-5;t<=5;t+=0.15){
+    const gl=37;
+    // approx t pdf
+    const val=(1+t*t/gl)**(-( gl+1)/2);
+    pts.push({x:+t.toFixed(2),y:+val.toFixed(4)});
+    if(Math.abs(t)>tTable) colors.push('rgba(248,113,113,0.5)');
+    else colors.push('rgba(56,189,248,0.25)');
+  }
+  new Chart('tDistChart',{
+    type:'bar',
+    data:{
+      labels:pts.map(p=>p.x),
+      datasets:[{
+        label:'Distribución t (gl=37)',
+        data:pts.map(p=>p.y),
+        backgroundColor:colors,
+        borderColor:'transparent',
+        borderWidth:0,borderRadius:1
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>`f(t) ≈ ${ctx.parsed.y.toFixed(3)}`}},
+        annotation:{annotations:{}}
+      },
+      scales:{
+        x:{
+          ticks:{maxTicksLimit:11,callback:v=>pts[v]?.x},
+          grid:{color:gridColor},
+          title:{display:true,text:'Valor t  (zona roja = región de rechazo)',color:'#64748b'}
+        },
+        y:{display:false}
+      },
+      categoryPercentage:1,barPercentage:1
+    }
+  });
+}
+
+/* ── 6. FREQ X ───────────────────────────────── */
+{
+  const freq={};
+  X.forEach(v=>{freq[v]=(freq[v]||0)+1;});
+  const keys=Object.keys(freq).sort((a,b)=>+a-+b);
+  new Chart('freqXChart',{
+    type:'bar',
+    data:{
+      labels:keys.map(k=>k+' h'),
+      datasets:[{label:'Frecuencia',data:keys.map(k=>freq[k]),
+        backgroundColor:'rgba(56,189,248,0.55)',
+        borderColor:'#38bdf8',borderWidth:1.5,borderRadius:5}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:gridColor}},y:{grid:{color:gridColor}}}}
+  });
+}
+
+/* ── 7. FREQ Y ───────────────────────────────── */
+{
+  const freq={};
+  Y.forEach(v=>{freq[v]=(freq[v]||0)+1;});
+  const keys=Object.keys(freq).sort((a,b)=>+a-+b);
+  new Chart('freqYChart',{
+    type:'bar',
+    data:{
+      labels:keys,
+      datasets:[{label:'Frecuencia',data:keys.map(k=>freq[k]),
+        backgroundColor:'rgba(129,140,248,0.55)',
+        borderColor:'#818cf8',borderWidth:1.5,borderRadius:5}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:gridColor}},y:{grid:{color:gridColor}}}}
+  });
+}
+
+/* ── PREDICTION TABLE ────────────────────────── */
+{
+  const vals=[1,2,3,4,5,6,7,8,9,10,11,12];
+  const interps=['Muy baja','Muy baja','Baja','Baja','Moderada','Moderada',
+                 'Moderada-alta','Alta','Alta','Muy alta','Muy alta','Extrema'];
+  const colors=['#34d399','#34d399','#38bdf8','#38bdf8','#fb923c','#fb923c',
+                '#fb923c','#f87171','#f87171','#f87171','#f87171','#dc2626'];
+  const tbody=document.getElementById('predTable');
+  vals.forEach((v,i)=>{
+    const yp=pred(v);
+    tbody.innerHTML+=`<tr>
+      <td>${v}</td>
+      <td style="color:${colors[i]};font-weight:600">${yp}</td>
+      <td style="color:${colors[i]}">${interps[i]}</td>
+    </tr>`;
+  });
+}
+
+/* ── RESIDUAL TABLES ─────────────────────────── */
+{
+  const first10=residuals.slice(0,10);
+  const biggest=[...residuals].sort((a,b)=>Math.abs(b.r)-Math.abs(a.r)).slice(0,10);
+  const fill=(id,data)=>{
+    const el=document.getElementById(id);
+    data.forEach(r=>{
+      const cls=r.r>=0?'td-pos':'td-neg';
+      el.innerHTML+=`<tr>
+        <td>${r.i}</td><td>${r.x}</td><td>${r.y}</td>
+        <td style="color:var(--accent2)">${r.yh}</td>
+        <td class="${cls}">${r.r>0?'+':''}${r.r}</td>
+      </tr>`;
+    });
+  };
+  fill('resTable1',first10);
+  fill('resTable2',biggest);
+}
+
+/* ── PREDICTOR ───────────────────────────────── */
+function updatePredictor(v){
+  v=parseFloat(v);
+  const fp=pred(v);
+  document.getElementById('horaVal').textContent=v;
+  document.getElementById('fatigaVal').textContent=fp;
+  let lvl,rec;
+  if(fp<3){lvl='muy baja';rec='Tu vista está descansada. ¡Sigue así!';}
+  else if(fp<5){lvl='baja-moderada';rec='Descansa brevemente cada hora. Parpadea con frecuencia.';}
+  else if(fp<7){lvl='moderada';rec='Aplica la regla 20-20-20: cada 20 min, mira 20 pies durante 20 seg.';}
+  else if(fp<9){lvl='alta';rec='Toma descansos de 15 minutos cada hora. Ajusta el brillo de pantalla.';}
+  else{lvl='muy alta';rec='Se recomienda una pausa prolongada. Consulta a un oftalmólogo si el malestar persiste.';}
+  document.getElementById('predInterp').innerHTML=
+    `Con <strong>${v} horas</strong> frente a pantalla, se estima un nivel de fatiga visual de <strong>${fp} / 10</strong>. Esto representa una fatiga <strong>${lvl}</strong>.<br><br>${rec}`;
+  // update slider gradient
+  const pct=((v-1)/(14-1))*100;
+  document.getElementById('horaSlider').style.background=
+    `linear-gradient(to right,var(--accent) 0%,var(--accent) ${pct}%,var(--border) ${pct}%,var(--border) 100%)`;
+}
+updatePredictor(5);
+
+/* ── TABS ────────────────────────────────────── */
+function switchTab(el,targetId){
+  el.closest('.card').querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  el.closest('.card').querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById(targetId).classList.add('active');
+}
+</script>
+
+</body>
+</html>
